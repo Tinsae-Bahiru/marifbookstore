@@ -11,9 +11,12 @@ function handlePost(){
             if($action==='register'){
                 query('INSERT INTO users(full_name,email,phone,password_hash) VALUES(?,?,?,?)',[post('full_name',120),$email,phoneField(),newPassword()]);
             }
+            $guard=privateFile('login-'.hash('sha256',strtolower($email).'|'.($_SERVER['REMOTE_ADDR']??'')));
+            if($action==='login') countLoginAttempt($guard);
             $account=one('SELECT * FROM users WHERE email=?',[$email]);
             $pw=$_POST['password']??null;
             if(!$account||!is_string($pw)||strlen($pw)>72||!password_verify($pw,$account['password_hash'])) fail('Incorrect email or password.');
+            if(is_file($guard)) unlink($guard);
             $link=$_SESSION['link_google']??null;
             if($link && $link['expires']>=time() && $account['role']==='customer' && $account['user_id']===$link['id']){
                 saveGooglePhoto($account['user_id'],$link['picture']??'');
@@ -135,4 +138,19 @@ function signIn($account,$next,$google=false){
     }
     if($account['role']==='customer' && preg_match('/^(request|bag|wishlist|book&id=\d+)$/D',$next)) go($next);
     go($cart?'bag':'dashboard','Welcome, '.$account['full_name'].'!');
+}
+// Five tries without success pause sign-in for that email and address for 15 minutes.
+function countLoginAttempt($file){
+    $handle=fopen($file,'c+');
+    if(!$handle || !flock($handle,LOCK_EX)) fail('Sign-in is unavailable. Try again.');
+    $tries=array_values(array_filter(json_decode(stream_get_contents($handle),true)?:[],fn($t)=>$t>time()-900));
+    $allowed=count($tries)<5;
+    if($allowed){
+        $tries[]=time();
+        ftruncate($handle,0);
+        rewind($handle);
+        fwrite($handle,json_encode($tries));
+    }
+    fclose($handle);
+    if(!$allowed) fail('Too many wrong passwords. Try again in 15 minutes.');
 }

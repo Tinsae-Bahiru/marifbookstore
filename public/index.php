@@ -60,8 +60,8 @@ $content=ob_get_clean();
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="assets/theme.js"></script>
 <title><?=h(label($page))?> · Maruf Bookstore</title>
-<link rel="stylesheet" href="assets/style.css">
-<script defer src="assets/app.js"></script>
+<link rel="stylesheet" href="assets/style.css?v=<?=filemtime(__DIR__.'/assets/style.css')?>">
+<script defer src="assets/app.js?v=<?=filemtime(__DIR__.'/assets/app.js')?>"></script>
 </head>
 <?php $internal=in_array($role,['admin','staff']); ?>
 <body class="<?= $internal?'internal':'shop' ?>">

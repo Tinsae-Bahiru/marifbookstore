@@ -3,13 +3,14 @@ function home(){
     $display=books('featured',false,3);
     if(count($display)<3) $display=books('',false,3);
     ?>
-    <section class="intro">
-        <div>
-            <h1>Books from Ethiopia and beyond</h1>
-            <p>Choose your books online, pay the shop directly and collect them once your receipt is approved.</p>
-            <div class="introLinks"><a class="btn" href="?p=catalogue">Browse all books</a><a href="?p=request">Can’t find one? Request it</a></div>
+    <section class="hero">
+        <div class="heroCopy">
+            <div class="kicker">Maruf Bookstore · Ethiopia</div>
+            <h1>Stories that<br><em>stay with you.</em></h1>
+            <p>Explore Ethiopian voices and books from around the world, handpicked for your next read.</p>
+            <a class="btn" href="?p=catalogue">Browse catalogue <?=icon('right')?></a>
         </div>
-        <div class="introBooks">
+        <div class="heroBooks">
             <?php foreach($display as $b): ?>
                 <a href="?p=book&id=<?=$b['book_id']?>"><?=cover($b)?></a>
             <?php endforeach ?>
@@ -17,7 +18,7 @@ function home(){
     </section>
     <?php
     $shelf=choice(getval('shelf')?:'featured',array_keys(SHELVES));
-    echo '<div class="sectionHead" id="explore"><h2>On the shelves</h2><a href="?p=catalogue">View all books</a></div><nav class="tabs shelves">';
+    echo '<div class="sectionHead" id="explore"><h2>'.SHELVES[$shelf].'</h2><a href="?p=catalogue">View all '.icon('right').'</a></div><nav class="tabs shelves">';
     foreach(SHELVES as $key=>$label){
         echo '<a href="?p=home&shelf='.$key.'#explore" class="'.($key===$shelf?'active':'').'">'.($key==='featured'?'Featured':$label).'</a>';
     }

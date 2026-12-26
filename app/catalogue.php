@@ -59,7 +59,7 @@ function cards($list){
 }
 function catalogue(){
     $shelf=choice(getval('shelf'),['',...array_keys(SHELVES)]);
-    echo '<h1>'.(SHELVES[$shelf]??'Store').'</h1><form class="filters"><input type="hidden" name="p" value="catalogue">';
+    echo '<h1>'.(SHELVES[$shelf]??'Store').'</h1><button type="button" class="outline filterToggle" aria-expanded="false" aria-controls="filters">Search and filters</button><form class="filters" id="filters"><input type="hidden" name="p" value="catalogue">';
     field('q','Search','search',getval('q'),false,'placeholder="Title or author"');
     field('shelf','Collection',[''=>'All books']+SHELVES,$shelf,false);
     field('category','Category',[''=>'All categories']+array_column(rows('SELECT * FROM categories ORDER BY category_name'),'category_name','category_id'),getval('category'),false);

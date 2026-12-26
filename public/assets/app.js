@@ -52,10 +52,29 @@ function fallback(img) {
 document.addEventListener('error', event => fallback(event.target), true);
 document.querySelectorAll('img').forEach(img => { if (img.complete && !img.naturalWidth) fallback(img); });
 
-document.querySelector('#theme').addEventListener('click', () => {
+// The new theme spreads out in a circle from the sun or moon button.
+const theme = document.querySelector('#theme');
+theme.addEventListener('click', async () => {
   const root = document.documentElement;
-  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-  try { localStorage.setItem('maruf-theme', root.dataset.theme); } catch {}
+  const change = () => {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('maruf-theme', root.dataset.theme); } catch {}
+  };
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+  const box = theme.getBoundingClientRect();
+  const x = box.left + box.width / 2, y = box.top + box.height / 2;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  try {
+    await document.startViewTransition(change).ready;
+    root.animate({clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`]},
+      {duration: 600, easing: 'cubic-bezier(.4,0,.15,1)', pseudoElement: '::view-transition-new(root)'});
+  } catch {}
+});
+
+const filterToggle = document.querySelector('.filterToggle');
+filterToggle?.addEventListener('click', () => {
+  const open = document.querySelector('.filters').classList.toggle('open');
+  filterToggle.setAttribute('aria-expanded', String(open));
 });
 
 document.addEventListener('submit', async event => {
