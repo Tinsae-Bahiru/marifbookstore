@@ -1,13 +1,14 @@
 <?php
+function bannerBooks(){
+    $books=books('featured',false,3);
+    return count($books)<3?books('',false,3):$books;
+}
 function home(){
-    $display=books('featured',false,3);
-    if(count($display)<3) $display=books('',false,3);
+    $display=bannerBooks();
     ?>
     <section class="hero">
         <div class="heroCopy">
-            <div class="kicker">Maruf Bookstore · Ethiopia</div>
             <h1>Stories that<br><em>stay with you.</em></h1>
-            <p>Explore Ethiopian voices and books from around the world, handpicked for your next read.</p>
             <a class="btn" href="?p=catalogue">Browse catalogue <?=icon('right')?></a>
         </div>
         <div class="heroBooks">
@@ -48,7 +49,11 @@ function authPage(){
     $next=getval('next');
     ?>
     <div class="auth">
-        <section>
+        <div class="authArt">
+            <h2><?=$new?'Start your<br><em>own shelf.</em>':'Pick up where<br><em>you left off.</em>'?></h2>
+            <div class="authBooks" aria-hidden="true"><?php foreach(bannerBooks() as $b) echo '<div>'.cover($b).'</div>' ?></div>
+        </div>
+        <section class="authForm">
             <h1><?=$new?'Create an account':'Welcome back'?></h1>
             <p><?=$new?'Already a member?':'New to Maruf?'?> <a href="?p=<?=$new?'login':'register'?>&next=<?=rawurlencode($next)?>"><?=$new?'Sign in':'Create an account'?></a></p>
             <?php googleButton($next) ?>
@@ -61,7 +66,9 @@ function authPage(){
                 field('phone','Phone (optional)','tel','',false);
             }
             field('email','Email','email',input($_POST,'email',150),true,'autocomplete="email" placeholder="you@example.com"');
+            echo '<div class="passwordField">';
             field('password',$new?'Password (8+ characters)':'Password','password','',true,$new?'minlength="8" autocomplete="new-password"':'autocomplete="current-password"');
+            echo '<button type="button" class="plain" id="peek" aria-label="Show password" aria-pressed="false" hidden>'.icon('eye').'</button></div>';
             ?>
             <button><?=$new?'Create account':'Sign in'?></button>
             </form>

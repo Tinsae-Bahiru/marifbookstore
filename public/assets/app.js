@@ -52,6 +52,44 @@ function fallback(img) {
 document.addEventListener('error', event => fallback(event.target), true);
 document.querySelectorAll('img').forEach(img => { if (img.complete && !img.naturalWidth) fallback(img); });
 
+// Show or hide the password while typing it.
+const peek = document.querySelector('#peek');
+if (peek) {
+  peek.hidden = false;
+  peek.addEventListener('click', () => {
+    const input = peek.parentElement.querySelector('input');
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    peek.setAttribute('aria-pressed', String(show));
+    peek.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    input.focus();
+  });
+}
+
+// Change the book shelf on the home page without reloading or jumping.
+const shelves = document.querySelector('.shelves');
+let shelfRequest = 0;
+shelves?.addEventListener('click', async event => {
+  const link = event.target.closest('a');
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  const request = ++shelfRequest;
+  try {
+    const response = await fetch(link.href);
+    if (!response.ok) throw new Error();
+    const next = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const books = next.querySelector('#collection'), title = next.querySelector('#explore h2');
+    if (!books || !title) throw new Error();
+    if (request !== shelfRequest) return;
+    document.querySelector('#collection').replaceWith(document.adoptNode(books));
+    document.querySelector('#explore h2').textContent = title.textContent;
+    shelves.querySelectorAll('a').forEach(a => a.classList.toggle('active', a === link));
+    history.replaceState(null, '', link.href.split('#')[0]);
+  } catch {
+    location.href = link.href;
+  }
+});
+
 // The new theme spreads out in a circle from the sun or moon button.
 const theme = document.querySelector('#theme');
 theme.addEventListener('click', async () => {
