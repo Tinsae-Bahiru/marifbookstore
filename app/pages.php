@@ -29,14 +29,39 @@ function home(){
     announcements();
 }
 function categoriesPage(){
-    echo '<h1>Categories</h1><div class="categoryList">';
-    foreach(rows('SELECT c.category_id,category_name,COUNT(b.book_id) AS titles FROM categories c LEFT JOIN books b USING(category_id) GROUP BY c.category_id,category_name ORDER BY category_name') as $c){
-        echo '<a href="?p=catalogue&category='.$c['category_id'].'">'.h($c['category_name']).'<small>'.$c['titles'].' books</small>'.icon('right').'</a>';
+    $shelved=[];
+    foreach(books() as $b) $shelved[$b['category_id']][]=$b;
+    echo '<h1>Categories</h1><div class="categoryList bookcase">';
+    foreach(rows('SELECT * FROM categories ORDER BY category_name') as $c){
+        $list=$shelved[$c['category_id']]??[];
+        $total=count($list);
+        // Show up to five covers. The fuller the category, the wider its part of the shelf.
+        $shown=array_slice($list,0,5);
+        ?>
+        <a class="hold<?=count($shown)?>" href="?p=catalogue&category=<?=$c['category_id']?>">
+            <span class="shelfRow" aria-hidden="true"><?php foreach($shown as $b) echo cover($b) ?></span>
+            <span class="shelfName"><?=h($c['category_name'])?></span>
+            <small><?=$total===0?'No books yet':$total.($total===1?' book':' books')?></small>
+        </a>
+        <?php
     }
     echo '</div>';
 }
 function aboutPage(){
-    echo '<div class="split"><img src="assets/shelves.jpg" alt="Bookshop shelves"><section><h1>Maruf Bookstore</h1><p>Our shelves bring together Ethiopian literature, international fiction, memoir and more. Browse the store, read customer reviews or ask our team to find a book.</p><a href="?p=contact">Get in touch →</a></section></div>';
+    ?>
+    <section class="about">
+        <img src="assets/shelves.jpg" alt="Shelves filled with books">
+        <h1>Maruf Bookstore</h1>
+        <div class="aboutText">
+            <p>Our shelves bring together Ethiopian literature, international fiction, memoir and more.</p>
+            <ul>
+                <li><a href="?p=catalogue"><?=icon('books')?> Browse the store</a></li>
+                <li><a href="?p=request"><?=icon('search')?> Ask us to find a book</a></li>
+                <li><a href="?p=contact"><?=icon('reviews')?> Get in touch</a></li>
+            </ul>
+        </div>
+    </section>
+    <?php
 }
 function announcements(){
     $list=rows('SELECT * FROM announcements WHERE is_published=1 ORDER BY announcement_id DESC');
@@ -77,38 +102,83 @@ function authPage(){
     <?php
 }
 function requestBook(){
-    global $role,$user;
-    echo '<section class="panel narrow"><h1>Request a book</h1><p>Can’t find a title in our catalogue? Tell us about it and our team will check availability.</p>';
-    if($role==='guest') echo '<a class="btn" href="?p=login&next=request">Sign in to request a book</a>';
-    elseif($role==='customer'){
-        echo '<p>We’ll follow up at '.h($user['email']).'.</p>';
-        form('request',null,'stack');
-        field('requested_title','Book title');
-        field('requested_author','Author (optional)','text','',false);
-        field('additional_details','Additional details (optional)','textarea','',false);
-        echo '<button>Send request</button></form>';
-    }else echo '<a href="?p=dashboard&tab=requests">Manage requests →</a>';
-    echo '</section>';
+    global $role,$user,$uid;
+    $books=bannerBooks();
+    ?>
+    <div class="request">
+        <section class="requestArt">
+            <h1>Can’t find<br><em>your book?</em></h1>
+            <div class="gapShelf" aria-hidden="true">
+                <?php if($books) echo cover($books[0]) ?>
+                <div class="missingBook"><strong id="wantedTitle">Your book</strong><span id="wantedAuthor"></span></div>
+                <?php foreach(array_slice($books,1,2) as $b) echo cover($b) ?>
+            </div>
+        </section>
+        <section class="requestForm">
+        <?php if($role==='customer'): ?>
+            <h2>Request a book</h2>
+            <p>Our team will check availability and follow up at <?=h($user['email'])?>.</p>
+            <?php
+            form('request',null,'stack');
+            field('requested_title','Book title','text','',true,'maxlength="255"');
+            field('requested_author','Author (optional)','text','',false,'maxlength="150"');
+            field('additional_details','Edition, language or anything else (optional)','textarea','',false);
+            echo '<button>Send request</button></form>';
+            $sent=rows('SELECT requested_title,request_status FROM book_requests WHERE customer_id=? ORDER BY request_id DESC LIMIT 3',[$uid]);
+            if($sent){
+                echo '<div class="sentRequests"><h3>Your requests</h3>';
+                foreach($sent as $r) echo '<p>'.h($r['requested_title']).'<span class="tag">'.label($r['request_status']).'</span></p>';
+                echo '<a href="?p=dashboard&tab=requests">See all requests</a></div>';
+            }
+            ?>
+        <?php elseif($role==='guest'): ?>
+            <h2>Request a book</h2>
+            <p>Tell us the title and our team will check availability. Sign in first so we know who to reply to.</p>
+            <div class="actions">
+                <a class="btn" href="?p=login&next=request">Sign in</a>
+                <a class="btn outline" href="?p=register&next=request">Create an account</a>
+            </div>
+        <?php else: ?>
+            <h2>Customer requests</h2>
+            <p>Customers send requests from this page. Their requests are in your dashboard.</p>
+            <a class="btn" href="?p=dashboard&tab=requests">Manage requests</a>
+        <?php endif ?>
+        </section>
+    </div>
+    <?php
+}
+function emptyBag(){
+    ?>
+    <section class="emptyBag">
+        <h1>Your bag is <em>empty.</em></h1>
+        <a class="btn" href="?p=catalogue">Browse the store <?=icon('right')?></a>
+    </section>
+    <?php
+    $picks=books('staff_pick',false,6);
+    if(!$picks) return;
+    echo '<div class="sectionHead"><h2>Staff picks</h2><a href="?p=catalogue&shelf=staff_pick">View all '.icon('right').'</a></div>';
+    cards($picks);
 }
 function bagPage(){
     global $role;
     requireRole('guest','customer');
     $books=basket();
-    echo '<h1>Your book bag</h1>';
     if(!$books){
         unset($_SESSION['cart']);
-        echo '<p>Your bag is empty.</p><a href="?p=catalogue">Browse catalogue →</a>';
+        emptyBag();
         return;
     }
     $total=0;
+    $copies=array_sum($_SESSION['cart']);
     $ok=count($books)===count($_SESSION['cart']);
-    echo '<div class="bagLayout">';
+    echo '<h1>Your bag</h1><div class="bagLayout">';
     form('update_bag',null,'bagform');
     foreach($books as $b){
         $id=$b['book_id'];
         $quantity=$b['qty'];
         $total+=$quantity*$b['price'];
-        echo '<div class="bagline">'.cover($b).'<div><a href="?p=book&id='.$id.'">'.h($b['title']).'</a><p>'.money($b['price']).' each</p>';
+        echo '<div class="bagline"><a href="?p=book&id='.$id.'" tabindex="-1" aria-hidden="true">'.cover($b).'</a>
+            <div class="bagBook"><a href="?p=book&id='.$id.'">'.h($b['title']).'</a><p>'.h($b['author']).'</p>';
         if(isDemoPdf($id)) echo '<small>Demo download · The Night Shelf only</small>';
         else echo '<small>'.(is_file(bookFile($id))?'Includes PDF after approval':'Print edition · Collection only').'</small>';
         if($quantity>$b['quantity_in_stock']){
@@ -117,14 +187,18 @@ function bagPage(){
         }
         echo '</div>';
         field("quantity[$id]",'Copies','number',$quantity,true,'min=0');
-        echo '<strong>'.money($quantity*$b['price']).'</strong><button class="link danger" name="remove" value="'.$id.'" formnovalidate>Remove</button></div>';
+        echo '<div class="linePrice"><strong>'.money($quantity*$b['price']).'</strong>';
+        if($quantity>1) echo '<small>'.money($b['price']).' each</small>';
+        echo '<button class="link danger" name="remove" value="'.$id.'" aria-label="Remove '.h($b['title']).'" formnovalidate>Remove</button></div></div>';
     }
-    echo '<div class="sectionHead"><a href="?p=catalogue">← Keep browsing</a><button class="outline">Update bag</button></div></form><div class="panel summary"><h2>Total · '.money($total).'</h2><p>Arrange payment directly with Maruf. Upload your receipt below for staff approval before collection.</p>';
+    echo '<div class="bagActions"><a href="?p=catalogue">Keep browsing</a><button class="outline">Update bag</button></div></form>
+        <section class="summary"><h2>Order total</h2><div class="sum"><span>'.$copies.($copies===1?' copy':' copies').'</span><strong>'.money($total).'</strong></div>
+        <p>Arrange payment directly with Maruf, then upload your receipt. Staff approve it before collection.</p>';
     if(!$ok) echo '<p class="danger">Update your bag to resolve unavailable items.</p>';
     elseif($role==='guest') echo '<a class="btn" href="?p=login&next=bag">Sign in to order</a>';
     else{
-        $info=require __DIR__.'/store.php';
-        if($info['Payment instructions']) echo '<p>'.nl2br(h($info['Payment instructions'])).'</p>';
+        $payment=storeInfo()['Payment instructions']??'';
+        if($payment) echo '<p>'.nl2br(h($payment)).'</p>';
         form('checkout',null,'stack');
         foreach($books as $b) echo '<input type="hidden" name="quoted['.$b['book_id'].']" value="'.$b['price'].'">';
         echo '<input type="hidden" name="revision" value="'.hash('sha256',serialize($_SESSION['cart'])).'">';
@@ -132,18 +206,38 @@ function bagPage(){
         paymentInput();
         echo '<button>Submit order and receipt</button></form>';
     }
-    echo '</div></div>';
+    echo '</section></div>';
+}
+// Only the details the bookstore has confirmed in store.php.
+function storeInfo(){
+    return array_filter(require __DIR__.'/store.php',fn($value)=>$value!=='' && !str_contains($value,'to be confirmed'));
+}
+function storeDetail($name,$value){
+    $link=match(true){
+        $name==='Email'=>'mailto:'.$value,
+        $name==='Phone'=>'tel:'.$value,
+        in_array($name,['Telegram','WhatsApp','Social media'],true) && str_starts_with($value,'https://')=>$value,
+        default=>''
+    };
+    return $link?'<a href="'.h($link).'">'.h($value).'</a>':nl2br(h($value));
 }
 function contact(){
-    $info=require __DIR__.'/store.php';
-    echo '<section class="panel narrow"><h1>Visit & contact</h1>';
-    foreach($info as $key=>$value){
-        echo '<p><strong>'.h($key).'</strong><br>';
-        if(!$value) echo 'To be confirmed';
-        elseif(in_array($key,['Telegram','WhatsApp','Social media'])&&str_starts_with($value,'https://')) echo '<a href="'.h($value).'">'.h($value).'</a>';
-        elseif($key==='Email'||$key==='Phone') echo '<a href="'.($key==='Email'?'mailto:':'tel:').h($value).'">'.h($value).'</a>';
-        else echo nl2br(h($value));
-        echo '</p>';
-    }
-    echo '<a href="?p=request">Request a book →</a></section>';
+    $info=storeInfo();
+    ?>
+    <section class="contact">
+        <div class="contactText">
+            <h1>Visit & contact</h1>
+            <p>Maruf is a bookstore in Ethiopia.</p>
+            <?php if($info): ?>
+                <dl><?php foreach($info as $name=>$value) echo '<div><dt>'.h($name).'</dt><dd>'.storeDetail($name,$value).'</dd></div>' ?></dl>
+            <?php else: ?>
+                <p>Our address, phone number and opening hours will be listed here once they are confirmed.</p>
+            <?php endif ?>
+            <h2>Looking for a book?</h2>
+            <p>Send us the title and our team will check availability.</p>
+            <a class="btn" href="?p=request">Request a book <?=icon('right')?></a>
+        </div>
+        <img src="assets/hero.jpg" alt="Two old books lying open on a table">
+    </section>
+    <?php
 }

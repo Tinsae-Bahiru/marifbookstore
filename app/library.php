@@ -4,6 +4,75 @@ function bookFile($bookId){
     return privateFile("book-$bookId.pdf");
 }
 
+// Two sample pages per book, visible to everyone. The full PDF stays private.
+function previewFile($id,$n){
+    return privateFile("preview-$id-$n.jpg");
+}
+
+function servePreview(){
+    $n=integer(getval('n'));
+    $file=previewFile(integer(getval('id')),$n);
+    if($n<1 || $n>2 || !is_file($file)){http_response_code(404);exit;}
+    header('Content-Type: image/jpeg');
+    header('Cache-Control: public, max-age=3600');
+    readfile($file);
+    exit;
+}
+
+// The images come from the admin's browser, so check them like any other upload.
+function savePreviews($id){
+    foreach([1,2] as $n){
+        $path=previewFile($id,$n);
+        if(is_file($path)) unlink($path);
+        $upload=$_FILES["preview$n"]??[];
+        if(($upload['error']??1)!==UPLOAD_ERR_OK || !is_uploaded_file($upload['tmp_name']) || $upload['size']>1024*1024) continue;
+        $info=@getimagesize($upload['tmp_name']);
+        if(!$info || $info[2]!==IMAGETYPE_JPEG || $info[0]>1000 || $info[1]>2500) continue;
+        move_uploaded_file($upload['tmp_name'],$path);
+    }
+}
+
+function previewUrl($id,$n){
+    // The file time makes browsers load the new pages after a PDF is replaced.
+    return "?p=preview&id=$id&n=$n&v=".filemtime(previewFile($id,$n));
+}
+
+function previewPages($id){
+    return array_values(array_filter([1,2],fn($n)=>is_file(previewFile($id,$n))));
+}
+
+function lookInside($b){
+    $id=$b['book_id'];
+    $pages=previewPages($id);
+    if(!$pages) return;
+    ?>
+    <section class="inside">
+        <div>
+            <h2>Look inside</h2>
+            <p><?=count($pages)===1?'One sample page':'Two sample pages'?> from this book.
+                <?=isDemoPdf($id)?'Only a demo file can be downloaded for now.':'You get the full book after your payment is approved.'?></p>
+            <a class="btn" href="<?=h(previewUrl($id,$pages[0]))?>" data-page="0">Read the sample</a>
+        </div>
+        <div class="spread">
+            <?php foreach($pages as $i=>$n): ?>
+                <a href="<?=h(previewUrl($id,$n))?>" data-page="<?=$i?>" aria-label="Enlarge sample page <?=$i+1?>"><img src="<?=h(previewUrl($id,$n))?>" alt="Sample page <?=$i+1?> of <?=h($b['title'])?>"></a>
+            <?php endforeach ?>
+        </div>
+    </section>
+    <dialog class="pageView" aria-label="Sample pages">
+        <div class="pageBar">
+            <span aria-live="polite">Page 1 of <?=count($pages)?></span>
+            <?php if(count($pages)>1): ?>
+                <button type="button" class="outline compact" data-turn="-1">Previous</button>
+                <button type="button" class="outline compact" data-turn="1">Next</button>
+            <?php endif ?>
+            <button type="button" class="plain" data-shut aria-label="Close">✕</button>
+        </div>
+        <div class="pageScroll" tabindex="0"><img src="<?=h(previewUrl($id,$pages[0]))?>" alt="Enlarged sample page"></div>
+    </dialog>
+    <?php
+}
+
 function isDemoPdf($id){
     $file=bookFile($id);
     $sample=__DIR__.'/../tests/The-Night-Shelf.pdf';
@@ -45,6 +114,8 @@ function checkPdf(){
 
 function storePdf($tmp,$path){
     if(!move_uploaded_file($tmp,$path)) fail('Could not save this PDF. Please try again.');
+    // A new store PDF also replaces its sample pages, from this page or the book editor.
+    if(preg_match('~/book-(\d+)\.pdf$~D',$path,$match)) savePreviews($match[1]);
 }
 
 function pdfPage(){
@@ -53,18 +124,26 @@ function pdfPage(){
     $book=one('SELECT * FROM books WHERE book_id=?',[$id]);
     if(!$book) fail('Book not found.');
     $available=is_file(bookFile($id));
+    $pages=previewPages($id);
     ?>
     <a class="back" href="?p=manage&t=books">← All books</a>
-    <section class="panel narrow">
+    <section class="panel pdfPanel">
         <div class="bookLine"><?=cover($book)?>
-            <div><h2><?=h($book['title'])?></h2><p><?=h($book['author'])?></p></div>
+            <div><h2><?=h($book['title'])?></h2><p><?=h($book['author'])?></p><a href="?p=book&id=<?=$id?>">View book page</a></div>
         </div>
-        <p>Everyone with an approved or completed order for this title will have access, including past customers.</p>
         <?php if(isDemoPdf($id)): ?><p class="tag waiting">Demo file · The Night Shelf. Replace this with the digital edition of this title.</p><?php endif ?>
-        <?php if($available): ?><p><a href="?p=download&id=<?=$id?>">Download current PDF</a></p><?php endif ?>
+        <?php if($available): ?><p><a class="pdfLink" href="?p=download&id=<?=$id?>"><?=icon('download')?>Download current PDF</a></p><?php endif ?>
         <?php form('book_pdf',$id,'stack'); pdfInput() ?>
+        <small>Everyone with an approved or completed order for this title gets access, including past customers.</small>
         <button><?=icon('upload')?> <?=$available?'Replace PDF':'Publish PDF'?></button>
         </form>
+        <h3>Sample pages</h3>
+        <?php if($pages): ?>
+            <div class="spread">
+                <?php foreach($pages as $n): ?><img src="<?=h(previewUrl($id,$n))?>" alt="Sample page <?=$n?>"><?php endforeach ?>
+            </div>
+        <?php endif ?>
+        <p><?=$pages?'Shown to everyone on the book page. Replacing the PDF makes new ones.':'None yet. They are made from the PDF when you publish it here.'?></p>
     </section>
     <?php
 }

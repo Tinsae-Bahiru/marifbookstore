@@ -40,6 +40,7 @@ try{
     if($_SERVER['REQUEST_METHOD']==='POST') handlePost();
     elseif($page==='download') downloadBook();
     elseif($page==='avatar') serveAvatar();
+    elseif($page==='preview') servePreview();
     elseif($page==='receipt') showReceipt();
     elseif($page==='wishlist' && $role==='guest') go('login&next=wishlist');
     elseif(in_array($page,['login','register'],true) && $role!=='guest') go('dashboard');
@@ -47,7 +48,7 @@ try{
 ob_start();
 try{
     match($page){
-        'pdf'=>pdfPage(),'download','avatar','receipt'=>null,
+        'pdf'=>pdfPage(),'download','avatar','receipt','preview'=>null,
         'home'=>home(),'categories'=>categoriesPage(),'wishlist'=>wishlistPage(),'about'=>aboutPage(),'catalogue'=>catalogue(),'book'=>detail(),'request'=>requestBook(),'bag'=>bagPage(),
         'login','register'=>authPage(),'contact'=>contact(),'dashboard'=>dashboard(),'manage'=>manage(),
         default=>fail('Page not found.')
@@ -60,8 +61,12 @@ $content=ob_get_clean();
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="assets/theme.js"></script>
 <title><?=h(label($page))?> · Maruf Bookstore</title>
-<link rel="stylesheet" href="assets/style.css?v=<?=filemtime(__DIR__.'/assets/style.css')?>">
-<script defer src="assets/app.js?v=<?=filemtime(__DIR__.'/assets/app.js')?>"></script>
+<?php foreach(['style','shell','books'] as $css): ?>
+<link rel="stylesheet" href="assets/<?=$css?>.css?v=<?=filemtime(__DIR__."/assets/$css.css")?>">
+<?php endforeach ?>
+<?php foreach(['app','books'] as $js): ?>
+<script defer src="assets/<?=$js?>.js?v=<?=filemtime(__DIR__."/assets/$js.js")?>"></script>
+<?php endforeach ?>
 </head>
 <?php $internal=in_array($role,['admin','staff']); ?>
 <body class="<?= $internal?'internal':'shop' ?>">
@@ -70,7 +75,5 @@ $content=ob_get_clean();
 <?php if($error||$flash): ?><div role="alert" class="alert <?=$error?'issue':''?>"><?=h($error?:$flash)?></div><?php endif ?>
 <?=$content?>
 </main>
-<?php if(!$internal): ?>
-<footer><div class="wrap row"><?php logo() ?><a href="?p=about">About us</a><a href="?p=contact">Contact</a><a href="?p=request">Request a book</a><small>© <?=date('Y')?> Maruf Bookstore · Ethiopia</small></div></footer>
-<?php endif ?>
+<?php if(!$internal) footerView(); ?>
 </body></html>

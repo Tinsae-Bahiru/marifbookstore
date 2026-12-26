@@ -58,7 +58,6 @@ function profilePage($user){
     ?>
     <div class="profile">
         <section class="panel detailsPanel">
-            <div class="profileBanner"></div>
             <?php form('photo',null,'photoForm') ?>
                 <?=avatar($user)?>
                 <div class="photoActions">

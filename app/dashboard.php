@@ -15,13 +15,8 @@ function dashboardNav(){
     if($role==='customer'){
         ?>
         <div class="readerHead">
-            <?php if($tab==='profile'): ?>
-                <h1>My profile</h1>
-            <?php else: ?>
-                <?=avatar($user)?>
-                <div><small>Customer dashboard</small><h1><?=h($user['full_name'])?></h1></div>
-                <a class="btn outline compact" href="?p=dashboard&tab=profile"><?=icon('person')?> Edit profile</a>
-            <?php endif ?>
+            <?=avatar($user)?>
+            <div><small>Customer dashboard</small><h1><?=h($user['full_name'])?></h1></div>
         </div>
         <nav class="tabs readerNav" aria-label="Your account">
         <?php foreach(customerTabs() as $key=>[$label,$icon]): ?>
@@ -107,7 +102,13 @@ function dashboard(){
     if($tab==='profile'){profilePage($user);return;}
     if($tab==='my_reviews'){
         requireRole('customer');
-        dataTable(rows('SELECT title,rating,review_text,review_status FROM reviews JOIN books USING(book_id) WHERE customer_id=? ORDER BY review_id DESC',[$uid]));
+        $reviews=rows('SELECT title,rating,review_text,review_status FROM reviews JOIN books USING(book_id) WHERE customer_id=? ORDER BY review_id DESC',[$uid]);
+        echo '<h2>My reviews</h2>';
+        if(!$reviews) emptyPage('reviews','No reviews yet','Open a book in the store to write one.','catalogue','Browse books');
+        foreach($reviews as $r){
+            echo '<article class="myReview"><h3>'.h($r['title']).'</h3><span class="tag '.($r['review_status']==='pending'?'waiting':'').'">'.label($r['review_status']).'</span>
+                <p>'.str_repeat('★',$r['rating']).'<br>'.nl2br(h($r['review_text'])).'</p></article>';
+        }
         return;
     }
     if(in_array($tab,['reports','reviews'],true)) requireRole('admin');

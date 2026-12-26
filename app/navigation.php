@@ -104,7 +104,8 @@ function sidebar(){
 }
 
 function headerView(){
-    global $role,$page,$internal;
+    global $role,$internal;
+    $bagCount=array_sum($_SESSION['cart']??[]);
     ?>
     <header class="top"><div class="wrap mast">
         <button class="plain" id="menu" aria-expanded="false" aria-controls="navigation" aria-label="Toggle navigation"><?=icon('menu')?></button>
@@ -112,27 +113,91 @@ function headerView(){
         <?php if($internal): ?>
             <span class="roleLabel"><?=label($role)?> dashboard</span>
         <?php else: ?>
-            <nav class="mainnav" id="navigation" aria-label="Store">
-                <?php foreach(['home'=>'Home','catalogue'=>'Store','categories'=>'Categories','request'=>'Request a book'] as $key=>$text): ?>
-                    <a href="?p=<?=$key?>" <?=$page===$key?'aria-current="page"':''?>><?=$text?></a>
-                <?php endforeach ?>
-                <a class="mobileWish" href="?p=wishlist">Wishlist</a>
-                <a class="mobile" href="?p=about">About</a><a class="mobile" href="?p=contact">Contact</a>
-            </nav>
-            <form class="search"><input type="hidden" name="p" value="catalogue">
-                <button class="plain" aria-label="Search"><?=icon('search')?></button>
-                <input type="search" name="q" maxlength="255" aria-label="Search books" placeholder="Search books, authors…" value="<?=h(is_string($_GET['q']??null)?$_GET['q']:'')?>">
+            <form class="search" role="search"><input type="hidden" name="p" value="catalogue">
+                <input type="search" name="q" maxlength="255" aria-label="Search books" placeholder="Search by title or author" value="<?=h(is_string($_GET['q']??null)?$_GET['q']:'')?>">
+                <button aria-label="Search"><?=icon('search')?></button>
             </form>
         <?php endif ?>
         <div class="tools">
-            <?php if(!$internal): ?>
-                <a class="plain" href="?p=wishlist" aria-label="Wishlist"><?=icon('heart')?></a>
-                <a class="plain bag" href="?p=bag" aria-label="Book bag"><?=icon('bag')?><?php if(!empty($_SESSION['cart'])): ?><span><?=array_sum($_SESSION['cart'])?></span><?php endif ?></a>
-            <?php endif ?>
             <button id="theme" class="plain" aria-label="Toggle dark mode"><?=icon('moon').icon('sun')?></button>
+            <?php if(!$internal): ?>
+                <a class="tool" href="?p=wishlist" aria-label="Wishlist"><?=icon('heart')?><span class="toolName">Wishlist</span></a>
+                <a class="tool bag" href="?p=bag" aria-label="Bag, <?=$bagCount?> <?=$bagCount===1?'copy':'copies'?>"><?=icon('bag')?><span class="toolName">Bag</span><?php if($bagCount): ?><b><?=$bagCount?></b><?php endif ?></a>
+            <?php endif ?>
             <?php accountMenu() ?>
         </div>
     </div></header>
     <?php
     if($internal) sidebar();
+    else storeNav();
+}
+
+function storeNav(){
+    global $page;
+    $shelf=$page==='catalogue'?($_GET['shelf']??''):'';
+    // A book belongs to the store, so its page keeps "Store" marked.
+    $current=($page==='book' || ($page==='catalogue' && $shelf===''))?'catalogue':$page;
+    ?>
+    <nav class="mainnav storeNav" id="navigation" aria-label="Store"><div class="wrap">
+        <div class="navMain">
+        <?php foreach(['home'=>'Home','catalogue'=>'Store','categories'=>'Categories','request'=>'Request a book'] as $key=>$text): ?>
+            <a href="?p=<?=$key?>" <?=$current===$key && $shelf===''?'aria-current="page"':''?>><?=$text?></a>
+        <?php endforeach ?>
+        </div>
+        <div class="navShelves">
+        <?php foreach(['new','bestseller','staff_pick'] as $key): ?>
+            <a href="?p=catalogue&shelf=<?=$key?>" <?=$shelf===$key?'aria-current="page"':''?>><?=SHELVES[$key]?></a>
+        <?php endforeach ?>
+        </div>
+        <div class="navInfo">
+            <a class="mobileWish" href="?p=wishlist">Wishlist</a>
+            <a href="?p=about" <?=$page==='about'?'aria-current="page"':''?>>About</a>
+            <a href="?p=contact" <?=$page==='contact'?'aria-current="page"':''?>>Contact</a>
+        </div>
+    </div></nav>
+    <?php
+}
+
+function footerLinks($title,$links){
+    echo '<nav class="footer'.h($title).'" aria-label="'.h($title).'"><h2>'.h($title).'</h2>';
+    foreach($links as $target=>$text) echo '<a href="?p='.h($target).'">'.h($text).'</a>';
+    echo '</nav>';
+}
+
+function footerView(){
+    global $role;
+    $shop=['catalogue'=>'All books','categories'=>'All categories'];
+    foreach(SHELVES as $key=>$name) $shop["catalogue&shelf=$key"]=$name;
+
+    // The footer is also shown on the error page, when the database may be down.
+    $categories=[];
+    try{
+        foreach(rows('SELECT DISTINCT category_id,category_name FROM categories JOIN books USING(category_id) ORDER BY category_name LIMIT 8') as $c){
+            $categories['catalogue&category='.$c['category_id']]=$c['category_name'];
+        }
+    }catch(PDOException){}
+
+    $account=$role==='customer'
+        ?['dashboard'=>'My account','dashboard&tab=library'=>'My library','dashboard&tab=orders'=>'My orders','wishlist'=>'Wishlist','bag'=>'Bag']
+        :['login'=>'Sign in','register'=>'Create an account','bag'=>'Bag'];
+    $details=array_intersect_key(storeInfo(),array_flip(['Location','Opening hours','Phone','Email']));
+    ?>
+    <footer class="siteFooter">
+        <div class="ridge" aria-hidden="true"></div>
+        <div class="ground"><div class="wrap">
+            <div class="footerGrid">
+                <div class="footerBrand"><?php logo() ?>
+                    <?php foreach($details as $name=>$value) echo '<p>'.storeDetail($name,$value).'</p>' ?>
+                </div>
+                <?php
+                footerLinks('Shop',$shop);
+                if($categories) footerLinks('Categories',$categories);
+                footerLinks('Bookstore',['request'=>'Request a book','about'=>'About us','contact'=>'Contact']);
+                footerLinks('Account',$account);
+                ?>
+            </div>
+            <small class="copyright">© <?=date('Y')?> Maruf Bookstore</small>
+        </div></div>
+    </footer>
+    <?php
 }

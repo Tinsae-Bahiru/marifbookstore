@@ -24,6 +24,23 @@ document.addEventListener('keydown', event => {
   }
 });
 
+// On phones the header slides away while reading down and returns when scrolling up.
+const topBar = document.querySelector('.shop .top');
+let lastScroll = scrollY;
+if (topBar) addEventListener('scroll', () => {
+  topBar.classList.toggle('tucked', scrollY > lastScroll && scrollY > 160 && !navigation.classList.contains('open'));
+  lastScroll = scrollY;
+}, {passive: true});
+
+// The empty place on the shelf shows the title being requested.
+const wanted = document.querySelector('#wantedTitle');
+document.querySelector('[name=requested_title]')?.addEventListener('input', event => {
+  wanted.textContent = event.target.value.trim() || 'Your book';
+});
+document.querySelector('[name=requested_author]')?.addEventListener('input', event => {
+  document.querySelector('#wantedAuthor').textContent = event.target.value.trim();
+});
+
 document.querySelector('#showPasswords')?.addEventListener('change', event => {
   const form = event.target.form;
   form.elements.current_password.type = form.elements.password.type = event.target.checked ? 'text' : 'password';
