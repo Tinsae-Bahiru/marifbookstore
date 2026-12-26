@@ -64,7 +64,7 @@ function lookInside($b){
     <dialog class="reader" aria-label="Sample of <?=h($b['title'])?>" data-pages="<?=h(json_encode(array_map(fn($n)=>previewUrl($id,$n),$pages)))?>">
         <button type="button" class="plain readerClose" data-close aria-label="Close">✕</button>
         <button type="button" class="plain turn" data-turn="-1" aria-label="Previous page"><?=icon('left')?></button>
-        <div class="stage"><div class="book"></div></div>
+        <div class="stage"><div class="flipbook"></div></div>
         <button type="button" class="plain turn" data-turn="1" aria-label="Next page"><?=icon('right')?></button>
         <p class="readerCount" aria-live="polite"></p>
         <div class="lastPage">

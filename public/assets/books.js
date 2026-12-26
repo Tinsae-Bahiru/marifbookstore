@@ -9,7 +9,7 @@ document.querySelector('.sort select')?.addEventListener('change', event => even
 const reader = document.querySelector('.reader');
 if (reader) {
   const STRIPS = 10;
-  const book = reader.querySelector('.book');
+  const book = reader.querySelector('.flipbook');
   const counter = reader.querySelector('.readerCount');
   const samples = JSON.parse(reader.dataset.pages);
   const cover = document.querySelector('.jacket .cover, main .cover').src;
@@ -21,7 +21,7 @@ if (reader) {
     // Two pages side by side need a back on every leaf. On a phone each leaf has one page.
     const faces = single
       ? [cover, ...samples, 'last'].map(front => [front, 'paper'])
-      : [[cover, 'inside']];
+      : [[cover, 'endpaper']];
     if (!single) {
       for (let i = 0; i < samples.length; i += 2) faces.push([samples[i], samples[i + 1] ?? 'paper']);
       faces.push(['last', 'paper']);
@@ -36,7 +36,7 @@ if (reader) {
       for (let i = 0; i < STRIPS; i++) {
         const strip = document.createElement('div');
         strip.className = 'strip';
-        strip.append(side('front', front, i), side('back', back, STRIPS - 1 - i));
+        strip.append(sheet('front', front, i), sheet('back', back, STRIPS - 1 - i));
         parent.append(strip);
         strips.push(strip);
         parent = strip;
@@ -54,10 +54,10 @@ if (reader) {
     update();
   }
 
-  function side(name, content, column) {
+  function sheet(name, content, column) {
     const element = document.createElement('div');
-    element.className = `side ${name}`;
-    if (content === 'inside') element.classList.add('inside');
+    element.className = `sheet ${name}`;
+    if (content === 'endpaper') element.classList.add('endpaper');
     else if (content !== 'paper' && content !== 'last') {
       element.style.backgroundImage = `url("${content}")`;
       element.style.backgroundPosition = `${column / (STRIPS - 1) * 100}% 0`;
