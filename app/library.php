@@ -4,7 +4,8 @@ function bookFile($bookId){
     return privateFile("book-$bookId.pdf");
 }
 
-// Two sample pages per book, visible to everyone. The full PDF stays private.
+// Sample pages of each book, visible to everyone. The full PDF stays private.
+const PREVIEW_PAGES=8;
 function previewFile($id,$n){
     return privateFile("preview-$id-$n.jpg");
 }
@@ -12,7 +13,7 @@ function previewFile($id,$n){
 function servePreview(){
     $n=integer(getval('n'));
     $file=previewFile(integer(getval('id')),$n);
-    if($n<1 || $n>2 || !is_file($file)){http_response_code(404);exit;}
+    if($n<1 || $n>PREVIEW_PAGES || !is_file($file)){http_response_code(404);exit;}
     header('Content-Type: image/jpeg');
     header('Cache-Control: public, max-age=3600');
     readfile($file);
@@ -21,7 +22,7 @@ function servePreview(){
 
 // The images come from the admin's browser, so check them like any other upload.
 function savePreviews($id){
-    foreach([1,2] as $n){
+    foreach(range(1,PREVIEW_PAGES) as $n){
         $path=previewFile($id,$n);
         if(is_file($path)) unlink($path);
         $upload=$_FILES["preview$n"]??[];
@@ -38,37 +39,39 @@ function previewUrl($id,$n){
 }
 
 function previewPages($id){
-    return array_values(array_filter([1,2],fn($n)=>is_file(previewFile($id,$n))));
+    return array_values(array_filter(range(1,PREVIEW_PAGES),fn($n)=>is_file(previewFile($id,$n))));
 }
 
 function lookInside($b){
     $id=$b['book_id'];
     $pages=previewPages($id);
     if(!$pages) return;
+    $count=count($pages);
     ?>
     <section class="inside">
         <div>
             <h2>Look inside</h2>
-            <p><?=count($pages)===1?'One sample page':'Two sample pages'?> from this book.
+            <p>Read <?=$count===1?'one page':"$count pages"?> of this book.
                 <?=isDemoPdf($id)?'Only a demo file can be downloaded for now.':'You get the full book after your payment is approved.'?></p>
-            <a class="btn" href="<?=h(previewUrl($id,$pages[0]))?>" data-page="0">Read the sample</a>
+            <a class="btn" href="<?=h(previewUrl($id,$pages[0]))?>" data-open-book>Open the book</a>
         </div>
         <div class="spread">
-            <?php foreach($pages as $i=>$n): ?>
-                <a href="<?=h(previewUrl($id,$n))?>" data-page="<?=$i?>" aria-label="Enlarge sample page <?=$i+1?>"><img src="<?=h(previewUrl($id,$n))?>" alt="Sample page <?=$i+1?> of <?=h($b['title'])?>"></a>
+            <?php foreach(array_slice($pages,0,2) as $i=>$n): ?>
+                <a href="<?=h(previewUrl($id,$n))?>" data-open-book aria-label="Open the book"><img src="<?=h(previewUrl($id,$n))?>" alt="Sample page <?=$i+1?> of <?=h($b['title'])?>"></a>
             <?php endforeach ?>
         </div>
     </section>
-    <dialog class="pageView" aria-label="Sample pages">
-        <div class="pageBar">
-            <span aria-live="polite">Page 1 of <?=count($pages)?></span>
-            <?php if(count($pages)>1): ?>
-                <button type="button" class="outline compact" data-turn="-1">Previous</button>
-                <button type="button" class="outline compact" data-turn="1">Next</button>
-            <?php endif ?>
-            <button type="button" class="plain" data-shut aria-label="Close">✕</button>
+    <dialog class="reader" aria-label="Sample of <?=h($b['title'])?>" data-pages="<?=h(json_encode(array_map(fn($n)=>previewUrl($id,$n),$pages)))?>">
+        <button type="button" class="plain readerClose" data-close aria-label="Close">✕</button>
+        <button type="button" class="plain turn" data-turn="-1" aria-label="Previous page"><?=icon('left')?></button>
+        <div class="stage"><div class="book"></div></div>
+        <button type="button" class="plain turn" data-turn="1" aria-label="Next page"><?=icon('right')?></button>
+        <p class="readerCount" aria-live="polite"></p>
+        <div class="lastPage">
+            <h2>End of the sample</h2>
+            <p>Get the full book to keep reading.</p>
+            <button type="button" data-close>Back to the book</button>
         </div>
-        <div class="pageScroll" tabindex="0"><img src="<?=h(previewUrl($id,$pages[0]))?>" alt="Enlarged sample page"></div>
     </dialog>
     <?php
 }
